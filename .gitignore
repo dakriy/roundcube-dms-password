@@ -1,0 +1,5 @@
+# Mail backups — never commit; these contain real account data.
+backups/
+
+# JetBrains IDE
+.idea/

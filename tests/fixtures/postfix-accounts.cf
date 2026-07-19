@@ -1,0 +1,6 @@
+alice@example.test|{SHA512-CRYPT}$6$W0D/9eY4umj4sBJK$b6wwAKq7hFJkBCcyjSaLAsH.L8fMLuLZHSY2yxtayA9pWDSjzOA8f4JAi0nvdfqAZ1QlaWIGhGYVVGLZvt2Zg0
+bob@example.test|{SHA512-CRYPT}$6$SySG45KXwthcZwkh$RhZ94IuHot4UmF8j03P1nkGEutbIVibBad7oL5Ey/aLQQVkIpb84sMFasWdB4RDPck12kZfF5o0bLXdTXk9b1/
+carol@example.test|{SHA512-CRYPT}$6$CgJzmMyoxPryksQL$pehrgHQpMmD3OR.rpUaN7IwMrMca3i0zIkQdKXy/dNz4UCwx90kcBGuxaodhi8EvfTpT9pgOw2qKS8tetEQw2/
+dave@example.test|{SSHA}P3RLNtQTxFmFB9AdL2oS68UfuJA5Lkb+
+erin@example.test|{SSHA}0Ec5cX7qihYGMeEPG7aACaepe89vbibb
+frank@example.test|{SSHA}Li29PZkG3nYChwthJ4C0z3VoD9d3eL9d

@@ -1,0 +1,74 @@
+# Throwaway DMS + Roundcube stack for integration-testing the dms password driver.
+# Mirrors production topology (DMS 15.1.0, Roundcube 1.7.2, FILE provisioner,
+# 2s config poll) minus TLS, so no Let's Encrypt dependency is needed.
+#
+# Never point this at real data. `docker compose -f … down -v` removes everything.
+
+name: dmspwtest
+
+services:
+  mailserver:
+    image: mailserver/docker-mailserver:15.1.0
+    container_name: dms-test
+    hostname: mail
+    domainname: example.test
+    environment:
+      # Match production behaviour that the driver depends on.
+      ACCOUNT_PROVISIONER: FILE
+      DMS_CONFIG_POLL: 2
+      # Plaintext for the test harness — production uses SSL_TYPE=letsencrypt.
+      SSL_TYPE: ""
+      PERMIT_DOCKER: connected-networks
+      ENABLE_SASLAUTHD: 0
+      # Keep the box light; none of this is under test.
+      ENABLE_AMAVIS: 0
+      ENABLE_SPAMASSASSIN: 0
+      ENABLE_CLAMAV: 0
+      ENABLE_FAIL2BAN: 0
+      ENABLE_OPENDKIM: 0
+      ENABLE_OPENDMARC: 0
+      ENABLE_POLICYD_SPF: 0
+      ENABLE_POSTGREY: 0
+      ENABLE_UPDATE_CHECK: 0
+      LOG_LEVEL: info
+    volumes:
+      - ./dms-config/:/tmp/docker-mailserver/
+    cap_add:
+      - NET_ADMIN
+    healthcheck:
+      test: ["CMD-SHELL", "supervisorctl status dovecot | grep -q RUNNING"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  roundcube:
+    image: roundcube/roundcubemail:1.7.2-apache
+    container_name: roundcube-test
+    depends_on:
+      mailserver:
+        condition: service_healthy
+    environment:
+      ROUNDCUBEMAIL_DB_TYPE: sqlite
+      ROUNDCUBEMAIL_DEFAULT_HOST: mailserver
+      ROUNDCUBEMAIL_DEFAULT_PORT: 143
+      ROUNDCUBEMAIL_SMTP_SERVER: mailserver
+      ROUNDCUBEMAIL_SMTP_PORT: 587
+      # Exactly the change the real deployment makes.
+      ROUNDCUBEMAIL_PLUGINS: archive,zipdownload,password
+    volumes:
+      # The same three mounts DEPLOY.md specifies for production. Individual files,
+      # not the drivers directory: mounting that whole would hide the 33 bundled
+      # drivers, including the pwned/zxcvbn strength drivers that
+      # password_strength_driver loads from the same place.
+      - ./dms-config/:/dms-config/
+      - ../../plugin/drivers/dms.php:/var/www/html/plugins/password/drivers/dms.php:ro
+      - ../../plugin/config.inc.php:/var/www/html/plugins/password/config.inc.php:ro
+    healthcheck:
+      # Without this, `up --wait` only waits for "running" and the suite races the
+      # entrypoint that generates config.docker.inc.php.
+      test: ["CMD-SHELL", "test -f /var/www/html/config/config.docker.inc.php && curl -fsS -o /dev/null http://localhost/"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 10s

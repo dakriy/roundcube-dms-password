@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: PHP syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Lint with the same PHP the driver runs on in production.
+      - name: php -l
+        run: |
+          docker run --rm -v "$PWD:/w:ro" -w /w \
+            roundcube/roundcubemail:1.7.2-apache \
+            sh -c 'for f in plugin/*.php plugin/drivers/*.php tests/*.php; do php -l "$f" || exit 1; done'
+
+  unit:
+    name: Unit + concurrency
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run suites
+        run: tests/run.sh
+
+  integration:
+    name: Integration + browser
+    runs-on: ubuntu-latest
+    # Pulls the DMS and Playwright images and brings up a full stack.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Fail fast and loudly if PHP and Dovecot ever disagree about SHA512-CRYPT —
+      # the assumption the whole driver rests on.
+      - name: Dovecot accepts a PHP crypt() hash
+        run: |
+          H=$(docker run --rm roundcube/roundcubemail:1.7.2-apache \
+                php -r 'echo crypt("correct horse battery staple", "$6$0123456789abcdef$");')
+          docker run --rm mailserver/docker-mailserver:15.1.0 \
+            doveadm pw -t "{SHA512-CRYPT}$H" -p 'correct horse battery staple'
+
+      - name: Run integration suite
+        run: tests/integration/run.sh
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          docker ps -a
+          docker logs dms-test 2>&1 | tail -80 || true
+          docker logs roundcube-test 2>&1 | tail -40 || true
